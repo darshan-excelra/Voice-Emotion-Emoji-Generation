@@ -1,0 +1,50 @@
+{
+  "happy": {
+    "emojis": ["😄","😁","😊","😃","😺"],
+    "description": "joyful, positive, cheerful"
+  },
+  "sad": {
+    "emojis": ["😢","😥","☹️","😔","😭"],
+    "description": "sadness, low energy"
+  },
+  "angry": {
+    "emojis": ["😠","😡","👿","💢","😤"],
+    "description": "anger, frustration"
+  },
+  "neutral": {
+    "emojis": ["😐","😶","🙂"],
+    "description": "neutral, calm"
+  },
+  "fear": {
+    "emojis": ["😨","😱","😰","😧"],
+    "description": "fear, anxiety"
+  },
+  "disgust": {
+    "emojis": ["🤢","🤮","🤢"],
+    "description": "disgust, aversion"
+  },
+  "surprised": {
+    "emojis": ["😮","😲","😯","🤯"],
+    "description": "surprise, astonishment"
+  },
+  "calm": {
+    "emojis": ["😌","🧘‍♂️","🌿"],
+    "description": "calm, relaxed"
+  },
+  "excited": {
+    "emojis": ["🤩","😆","🎉","🔥"],
+    "description": "high energy, excited"
+  },
+  "bored": {
+    "emojis": ["😴","😐","🫥"],
+    "description": "bored, uninterested"
+  },
+  "love": {
+    "emojis": ["😍","😘","💕","💖"],
+    "description": "affection, love"
+  },
+  "confused": {
+    "emojis": ["😕","🤔","😵‍💫"],
+    "description": "confused, uncertain"
+  }
+}

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Voice → Emotion → Emoji — Demo</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* Minimal, dark theme styling adapted to your demo */
+    :root{
+      --bg:#071229;
+      --card:#0d1b2b;
+      --muted:#9aa9c3;
+      --accent1: linear-gradient(90deg,#7b61ff,#3ad7ff);
+      --pill:#1d2b3b;
+    }
+    body{
+      margin:0;
+      font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;
+      background:linear-gradient(180deg,#031228,#071229);
+      color:#e6eef8;
+    }
+    .wrap{max-width:1100px;margin:24px auto;padding:20px;display:grid;grid-template-columns:1fr 420px;gap:28px}
+    .card{background:rgba(255,255,255,0.03);padding:22px;border-radius:14px;box-shadow:0 6px 30px rgba(3,6,12,0.6)}
+    h1{margin:0 0 12px;font-size:20px}
+    .controls{display:flex;gap:12px;margin-bottom:14px}
+    .btn{padding:8px 14px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+    .btn.primary{background:linear-gradient(90deg,#7b61ff,#3ad7ff);color:#041225}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    input[type=file]{display:none}
+    .preview{
+      margin-top:18px;border-radius:12px;padding:14px;background:rgba(0,0,0,0.12);display:flex;gap:14px;align-items:center;
+    }
+    .emoji-big{width:96px;height:96px;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);display:flex;align-items:center;justify-content:center;font-size:60px}
+    .meta{flex:1}
+    .emotion-title{font-size:18px;font-weight:700;margin:0}
+    .emote-sub{color:var(--muted);font-size:13px;margin-top:6px}
+    .player{margin-top:10px}
+    .right-col{display:flex;flex-direction:column;gap:12px}
+    .bars{background:rgba(0,0,0,0.07);padding:14px;border-radius:10px}
+    .recent{margin-top:10px;max-height:480px;overflow:auto;padding-right:6px}
+    .recent-item{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.01);margin-bottom:8px}
+    .recent-left{display:flex;gap:10px;align-items:center}
+    .play-small{width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .time-small{color:var(--muted);font-size:12px}
+    .probs-list{margin-top:10px}
+    .prob-row{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+    .prob-name{color:var(--muted)}
+    .prob-bar{height:10px;background:rgba(255,255,255,0.04);border-radius:999px;flex:1;margin:0 12px;position:relative}
+    .prob-fill{height:10px;border-radius:999px;background:linear-gradient(90deg,#7b61ff,#3ad7ff);position:absolute;left:0;top:0}
+    small{color:var(--muted)}
+    /* responsive */
+    @media (max-width:980px){.wrap{grid-template-columns:1fr; padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- left column -->
+    <div class="card">
+      <h1>Voice Emotion — Live Demo</h1>
+
+      <div class="controls">
+        <button id="recordBtn" class="btn primary">● Record</button>
+        <button id="stopBtn" class="btn ghost">■ Stop</button>
+
+        <label class="btn ghost" for="fileInput" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer">
+          ⬆ Upload
+        </label>
+        <input id="fileInput" type="file" accept="audio/*">
+      </div>
+
+      <!-- waveform / blank area -->
+      <div style="height:120px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);border-radius:12px;"></div>
+
+      <!-- audio preview + result -->
+      <div class="preview" id="previewBox" style="display:none;">
+        <div class="emoji-big" id="previewEmoji">😶</div>
+        <div class="meta">
+          <div class="emotion-title" id="previewEmotion">Waiting</div>
+          <div class="emote-sub" id="previewFileName">No file</div>
+
+          <!-- audio player -->
+          <div class="player">
+            <audio id="audioPlayer" controls preload="none" style="width:100%;outline:none"></audio>
+          </div>
+
+          <div style="margin-top:10px">
+            <small id="previewProbs">Confidence: —</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- right column -->
+    <div class="card right-col">
+      <div class="bars">
+        <strong>Emotion Intensity (Confidence)</strong>
+        <div class="probs-list" id="probsList">
+          <!-- dynamic rows inserted here -->
+        </div>
+      </div>
+
+      <div style="margin-top:6px">
+        <small>Recent detections</small>
+        <div class="recent" id="recentList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // basic helpers
+    function el(tag, attrs={}, children=[]){
+      const e = document.createElement(tag);
+      for(const k in attrs) e.setAttribute(k, attrs[k]);
+      children.forEach(c => typeof c === 'string' ? e.appendChild(document.createTextNode(c)) : e.appendChild(c));
+      return e;
+    }
+
+    // UI elements
+    const fileInput = document.getElementById('fileInput');
+    const recordBtn = document.getElementById('recordBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const previewBox = document.getElementById('previewBox');
+    const audioPlayer = document.getElementById('audioPlayer');
+    const previewEmoji = document.getElementById('previewEmoji');
+    const previewEmotion = document.getElementById('previewEmotion');
+    const previewFileName = document.getElementById('previewFileName');
+    const previewProbs = document.getElementById('previewProbs');
+    const probsList = document.getElementById('probsList');
+    const recentList = document.getElementById('recentList');
+
+    // store recent session blobs (for replay)
+    const recentSession = [];
+
+    // create prob UI rows helper
+    function renderProbs(probs){
+      probsList.innerHTML = '';
+      const names = Object.keys(probs || {});
+      if(names.length === 0){
+        probsList.appendChild(el('div',{},['No confidence data']));
+        return;
+      }
+      names.forEach(name => {
+        const value = Math.round((probs[name]||0)*100);
+        const row = el('div',{class:'prob-row'});
+        const left = el('div',{},[el('div',{class:'prob-name'},[name])]);
+        const barWrap = el('div',{class:'prob-bar'});
+        const fill = el('div',{class:'prob-fill'});
+        fill.style.width = value + '%';
+        barWrap.appendChild(fill);
+        const right = el('div',{},[value + '%']);
+        row.appendChild(left);
+        row.appendChild(barWrap);
+        row.appendChild(right);
+        probsList.appendChild(row);
+      });
+    }
+
+    // update preview area
+    function showPreview(filename, emoji, emotionText, blobUrl, probs){
+      previewBox.style.display = 'flex';
+      previewEmoji.innerText = emoji || '🙂';
+      previewEmotion.innerText = emotionText || '—';
+      previewFileName.innerText = filename || '';
+      audioPlayer.src = blobUrl || '';
+      audioPlayer.load();
+      renderProbs(probs || {});
+      previewProbs.innerText = 'Last updated: ' + new Date().toLocaleTimeString();
+    }
+
+    // add recent list item (session-only)
+    function addRecentItem(filename, emotion, emoji, blobUrl, probs){
+      const item = el('div',{class:'recent-item'});
+      const left = el('div',{class:'recent-left'});
+      const playBtn = el('div',{class:'play-small', title:'Play this clip'},['▶']);
+      playBtn.onclick = ()=> {
+        audioPlayer.src = blobUrl;
+        audioPlayer.play();
+        previewEmoji.innerText = emoji;
+        previewEmotion.innerText = emotion;
+        previewFileName.innerText = filename;
+        renderProbs(probs || {});
+      };
+      const text = el('div',{},[el('div',{},[emoji + ' ' + emotion]), el('div',{class:'time-small'},[filename])]);
+      left.appendChild(playBtn);
+      left.appendChild(text);
+
+      const metaRight = el('div',{class:'time-small'},[new Date().toLocaleTimeString()]);
+      item.appendChild(left);
+      item.appendChild(metaRight);
+      recentList.insertBefore(item, recentList.firstChild);
+
+      // save to session array (optional)
+      recentSession.unshift({filename, emotion, emoji, blobUrl, probs});
+      if(recentSession.length > 30){
+        recentSession.pop();
+        // optionally trim DOM
+        if(recentList.childElementCount > 30) recentList.removeChild(recentList.lastChild);
+      }
+    }
+
+    // call API to upload & detect
+    async function uploadAndDetect(file, filename){
+      const fd = new FormData();
+      fd.append('audio', file, filename || (file.name || 'clip.wav'));
+      // show local player immediately
+      const localUrl = URL.createObjectURL(file);
+      showPreview(filename || file.name, '⏳', 'Detecting...', localUrl, {});
+      try{
+        const r = await fetch('/api/detect-emotion', { method:'POST', body: fd });
+        if(!r.ok){
+          const txt = await r.text();
+          alert('Server error: ' + r.status + ' — ' + txt);
+          return;
+        }
+        const j = await r.json();
+        // j: { emotion, emoji, probs }
+        const emotion = j.emotion || 'unknown';
+        const emoji = j.emoji || '🙂';
+        const probs = j.probs || {};
+        showPreview(filename || file.name, emoji, emotion, localUrl, probs);
+        addRecentItem(filename || file.name, emotion, emoji, localUrl, probs);
+      }catch(e){
+        console.error(e);
+        alert('Upload failed: ' + e.message);
+      }
+    }
+
+    // file input handler
+    fileInput.addEventListener('change', (ev)=>{
+      const f = ev.target.files && ev.target.files[0];
+      if(!f) return;
+      uploadAndDetect(f);
+    });
+
+    // recording (simple MediaRecorder flow)
+    let mediaRecorder = null, recordedChunks = [];
+    recordBtn.addEventListener('click', async ()=>{
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+        alert('Browser does not support recording.');
+        return;
+      }
+      recordBtn.disabled = true;
+      stopBtn.disabled = false;
+      recordedChunks = [];
+      try{
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => { if(e.data && e.data.size) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+          // convert to .wav or send webm depending on server support
+          // We'll send the blob directly (server should convert if needed)
+          const filename = 'record_' + Date.now() + '.webm';
+          uploadAndDetect(blob, filename);
+          // stop tracks
+          stream.getTracks().forEach(t => t.stop());
+        };
+        mediaRecorder.start();
+      }catch(err){
+        alert('Could not start recording: ' + err.message);
+        recordBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    });
+
+    stopBtn.addEventListener('click', ()=>{
+      if(mediaRecorder && mediaRecorder.state !== 'inactive'){
+        mediaRecorder.stop();
+      }
+      recordBtn.disabled = false;
+      stopBtn.disabled = true;
+    });
+
+    // init UI state
+    stopBtn.disabled = true;
+    previewBox.style.display = 'none';
+
+    // Optional: if you want to preload an example wav on page load for demo:
+    // fetch('/static/example.wav').then(r=>r.blob()).then(b=>{ uploadAndDetect(b, 'example.wav'); });
+  </script>
+</body>
+</html>
