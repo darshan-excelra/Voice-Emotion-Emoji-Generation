@@ -50,3 +50,14 @@ python src/chat_system.py
 Darshan R
 
 GitHub: https://github.com/darshan-excelra
+
+## Screenshots
+
+### 1. Application Home Page
+![Home Page](screenshots/empty.png)
+
+### 2. Voice Recording Detection
+![Record Detection](screenshots/record-detection.png)
+
+### 3. Audio Upload Detection
+![Upload Detection](screenshots/upload-detection.png)
